@@ -10,6 +10,7 @@ type Synth { id as Int }
 native synth_new(track as Int) as Int.
 native synth_remove(synth as Int) as Void.
 native synth_set(synth as Int, settings as Map[Any, Any]) as Void.
+native synth_reset(synth as Int) as Void.
 native synth_get(synth as Int, name as Text) as Num.
 native synth_note(synth as Int, note as Num, velocity as Num, when as Num, seconds as Num) as Void.
 native synth_off(synth as Int, note as Num, when as Num) as Void.
@@ -31,14 +32,28 @@ function sounds() as List[Any]
   return Collections.keys(SOUNDS).
 end
 
+function known(sound as Text) as Void
+  if not Collections.has(SOUNDS, sound) then
+    raise "unknown sound '" + sound + "' (there are: " + Strings.join(sounds(), ", ") + ")".
+  end
+end
+
+# Turns a synth into another of these sounds. Settings the sound does not
+# mention go back to normal.
+function apply(synth as Synth, sound as Text) as Void
+  known(sound).
+  synth_reset(synth.id).
+  synth_set(synth.id, SOUNDS[sound]).
+end
+
 # `Synth.new` on another track.
 function new_on(track as Track, sound as Text) as Synth
-  if sound != "" and not Collections.has(SOUNDS, sound) then
-    raise "unknown sound '" + sound + "' (there are: " + Strings.join(sounds(), ", ") + ")".
+  if sound != "" then
+    known(sound).
   end
   let made as Synth be Synth { id: synth_new(track.id) }.
   if sound != "" then
-    synth_set(made.id, SOUNDS[sound]).
+    apply(made, sound).
   end
   return made.
 end

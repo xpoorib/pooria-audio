@@ -10,6 +10,7 @@
 #include "pau.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #ifdef _WIN32
@@ -85,9 +86,30 @@ static bool to_terminal(void) {
   return known;
 }
 
+/* The program's own status line shares the indicator's line. */
+static pthread_mutex_t line_lock = PTHREAD_MUTEX_INITIALIZER;
+static char status[512];
+static bool mic_shown;
+
+void pau_status(const char *line) {
+  if (!to_terminal()) return;
+  pthread_mutex_lock(&line_lock);
+  snprintf(status, sizeof status, "%s", line);
+  for (char *c = status; *c; c++) if ((unsigned char)*c < 32) *c = ' ';
+  if (!mic_shown) { fprintf(stderr, "\r\033[K%s", status); fflush(stderr); }
+  pthread_mutex_unlock(&line_lock);
+}
+
+static void show(const PauRecState *s, int what);
 /* Always on standard error; a script cannot turn it off. On a terminal it is
  * one live line, elsewhere one line per change. */
 void pau_indicator(const PauRecState *s, int what) {
+  pthread_mutex_lock(&line_lock);
+  mic_shown = what != IND_CLOSE;
+  show(s, what);
+  pthread_mutex_unlock(&line_lock);
+}
+static void show(const PauRecState *s, int what) {
   int min = (int)s->seconds / 60, sec = (int)s->seconds % 60;
   if (!to_terminal()) {
     switch (what) {
@@ -108,8 +130,8 @@ void pau_indicator(const PauRecState *s, int what) {
   int filled = (int)pau_clampf((db + 48) / 3, 0, 16);
   for (int i = 0; i < 16; i++) strcat(bar, i < filled ? "\xE2\x96\x88" : "\xE2\x96\x91");
   if (s->recording || s->paused)
-    fprintf(stderr, "\r\033[K%s %d:%02d %s %s", s->paused ? "\033[33m\xE2\x80\x96 PAUSED\033[0m" : "\033[31m\xE2\x97\x8F REC\033[0m", min, sec, bar, s->path);
-  else fprintf(stderr, "\r\033[K\033[31m\xE2\x97\x8B MICROPHONE ON\033[0m %s %.40s", bar, s->device);
+    fprintf(stderr, "\r\033[K%s %d:%02d %s %s  %s", s->paused ? "\033[33m\xE2\x80\x96 PAUSED\033[0m" : "\033[31m\xE2\x97\x8F REC\033[0m", min, sec, bar, s->path, status);
+  else fprintf(stderr, "\r\033[K\033[31m\xE2\x97\x8B MICROPHONE ON\033[0m %s %.40s  %s", bar, s->device, status);
   fflush(stderr);
 }
 

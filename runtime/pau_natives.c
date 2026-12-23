@@ -210,7 +210,21 @@ static bool render(int64_t frames) {
 int pau_render_finish(double tail, char *err, size_t n) {
   if (!g.offline) { snprintf(err, n, "nothing is being rendered"); return 0; }
   int64_t most = (int64_t)(tail * pau.rate);
-  while (most > 0 && pau_busy() && render(PAU_CHUNK)) most -= PAU_CHUNK;
+  /* echoes may still come after a silence, so silence is only written once
+   * something follows it */
+  float buf[PAU_CHUNK * 2];
+  static const float nothing[PAU_CHUNK * 2];
+  int64_t silent = 0;
+  for (; most > 0 && pau_busy() && !atomic_load(&pau_interrupted); most -= PAU_CHUNK) {
+    if (g.limit > 0 && (double)A_GET(pau.now) / pau.rate >= g.limit) break;
+    pau_streams_pump();
+    pau_render(buf, PAU_CHUNK);
+    float top = 0;
+    for (int i = 0; i < PAU_CHUNK * 2; i++) top = fmaxf(top, fabsf(buf[i]));
+    if (top < 2e-5f) { silent++; continue; }
+    for (; silent; silent--) pau_writer_write(g.out, nothing, PAU_CHUNK);
+    pau_writer_write(g.out, buf, PAU_CHUNK);
+  }
   bool ok = pau_writer_close(g.out);
   g.out = NULL;
   g.offline = false;
@@ -228,7 +242,9 @@ static bool interrupted(VM *vm) {
 static void pass_time(VM *vm, double seconds) {
   if (seconds <= 0) return;
   if (g.offline) {
-    if (!render((int64_t)(seconds * pau.rate + 0.5)) && !interrupted(vm)) {
+    int64_t n = (int64_t)(seconds * pau.rate + 0.5);
+    /* always at least one frame, so that waiting for a time does reach it */
+    if (!render(n ? n : 1) && !interrupted(vm)) {
       if (g.limit > 0) { vm->exit_requested = 1; vm->exit_code = 0; }
       else vm_raise_msg(vm, "file", "could not write '%s' (disk full?)", g.out_path);
     }
@@ -974,6 +990,7 @@ FN(synth_set) {
   settings(vm, PAU_SYNTH_PARAMS, s->p, m, "synth");
   VOID;
 }
+FN(synth_reset) { PauSynth *s = SYNTH(0); CHECK; for (int i = 0; i < SP_COUNT; i++) A_SET(s->p[i], PAU_SYNTH_PARAMS[i].def); VOID; }
 FN(synth_get) {
   PauSynth *s = SYNTH(0);
   const char *name = TEXT(1);
@@ -1297,6 +1314,7 @@ FN(keys_wait) {
   if (n == 0 && g.offline) pass_time(vm, seconds);
   return text(vm, n < 0 ? "end" : b);
 }
+FN(keys_status) { const char *t = TEXT(0); CHECK; pau_status(t); VOID; }
 FN(keys_close) { pau_keys_close(); (void)vm; VOID; }
 
 static const NativeEntry TABLE[] = {
@@ -1311,13 +1329,13 @@ static const NativeEntry TABLE[] = {
     E(play_get, 2) E(play_fade, 3) E(play_stop, 2) E(play_stop_at, 2) E(play_seek, 2) E(play_place, 5)
     E(track_new, 1) E(track_remove, 1) E(track_set, 3) E(track_get, 2) E(track_send, 3) E(track_effect, 3)
     E(effect_set, 2) E(effect_get, 2) E(effect_on, 2) E(effect_remove, 1) E(effect_list, 1)
-    E(synth_new, 1) E(synth_remove, 1) E(synth_set, 2) E(synth_get, 2) E(synth_note, 5) E(synth_off, 3)
+    E(synth_new, 1) E(synth_remove, 1) E(synth_set, 2) E(synth_get, 2) E(synth_reset, 1) E(synth_note, 5) E(synth_off, 3)
     E(synth_bend, 2) E(synth_pedal, 2)
     E(analyze_fft, 1) E(analyze_bands, 2) E(analyze_clip_bands, 3) E(analyze_wave, 2) E(analyze_peaks, 2) E(analyze_pitch, 1)
     E(analyze_clip_pitch, 2)
     E(mic_open, 3) E(mic_close, 0) E(mic_start, 2) E(mic_pause, 1) E(mic_stop, 0) E(mic_get, 1) E(mic_name, 0) E(mic_listen, 1)
     E(midi_ports, 1) E(midi_open, 2) E(midi_close, 1) E(midi_send, 5) E(midi_read, 1) E(midi_route, 3)
-    E(keys_wait, 1) E(keys_close, 0)
+    E(keys_wait, 1) E(keys_close, 0) E(keys_status, 1)
 #undef E
 };
 

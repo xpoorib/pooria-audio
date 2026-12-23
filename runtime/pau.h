@@ -398,6 +398,7 @@ void pau_catch_interrupt(void);
 int pau_key(double seconds, char *buf, size_t n);   /* bytes read; 0 = none, -1 = no keyboard */
 bool pau_keys_open(void);
 void pau_keys_close(void);
+void pau_status(const char *line);           /* the program's text next to it */
 void pau_indicator(const PauRecState *s, int what); /* io thread */
 enum { IND_OPEN, IND_START, IND_TICK, IND_PAUSE, IND_RESUME, IND_STOP, IND_CLOSE };
 

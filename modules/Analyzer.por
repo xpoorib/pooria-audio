@@ -89,6 +89,19 @@ function waveform(clip as Clip, columns as Int) as List[Num]
   return analyze_peaks(clip.id, columns).
 end
 
+# How high the clip reaches in each of `columns` equal parts, 0.0 to 1.0; for
+# a small picture: `Analyzer.bars(Analyzer.outline(clip, 40))`.
+function outline(clip as Clip, columns as Int) as List[Num]
+  let peaks as List[Num] be waveform(clip, columns).
+  let tops as List[Num] be [].
+  let i as Int be 0.
+  while i < columns do
+    Collections.push(tops, Math.max(peaks[2 * i + 1], 0.0 - peaks[2 * i])).
+    set i to i + 1.
+  end
+  return tops.
+end
+
 # One line of blocks for values of 0.0 to 1.0, for example a spectrum.
 function bars(values as List[Num]) as Text
   let blocks as List[Any] be [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"].
