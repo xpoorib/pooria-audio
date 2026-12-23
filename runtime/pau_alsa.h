@@ -1,0 +1,83 @@
+/* Included before PortMidi's pmlinuxalsa.c. Every ALSA function it uses is
+ * found with dlopen() when MIDI is first needed, so the program also starts on
+ * computers without libasound. */
+#ifndef PAU_ALSA_H
+#define PAU_ALSA_H
+#include <alsa/asoundlib.h>
+#define PAU_ALSA_FUNCTIONS(X) \
+  X(snd_midi_event_encode_byte) X(snd_midi_event_free) X(snd_midi_event_new) X(snd_seq_alloc_queue) X(snd_seq_client_id) \
+  X(snd_seq_client_info_get_client) X(snd_seq_client_info_set_client) X(snd_seq_client_info_sizeof) X(snd_seq_close) \
+  X(snd_seq_connect_to) X(snd_seq_create_port) X(snd_seq_delete_port) X(snd_seq_disconnect_to) X(snd_seq_drain_output) \
+  X(snd_seq_event_input) X(snd_seq_event_input_pending) X(snd_seq_event_output) X(snd_seq_free_queue) X(snd_seq_get_port_info) \
+  X(snd_seq_get_queue_status) X(snd_seq_open) X(snd_seq_port_info_get_capability) X(snd_seq_port_info_get_client) \
+  X(snd_seq_port_info_get_name) X(snd_seq_port_info_get_port) X(snd_seq_port_info_set_capability) X(snd_seq_port_info_set_client) \
+  X(snd_seq_port_info_set_name) X(snd_seq_port_info_set_port) X(snd_seq_port_info_set_port_specified) \
+  X(snd_seq_port_info_set_timestamp_queue) X(snd_seq_port_info_set_timestamp_real) X(snd_seq_port_info_set_timestamping) \
+  X(snd_seq_port_info_set_type) X(snd_seq_port_info_sizeof) X(snd_seq_port_subscribe_set_dest) X(snd_seq_port_subscribe_set_sender) \
+  X(snd_seq_port_subscribe_set_time_real) X(snd_seq_port_subscribe_set_time_update) X(snd_seq_port_subscribe_sizeof) \
+  X(snd_seq_query_next_client) X(snd_seq_query_next_port) X(snd_seq_queue_status_get_tick_time) X(snd_seq_queue_status_sizeof) \
+  X(snd_seq_queue_tempo_set_ppq) X(snd_seq_queue_tempo_set_tempo) X(snd_seq_queue_tempo_sizeof) X(snd_seq_remove_events) \
+  X(snd_seq_remove_events_set_condition) X(snd_seq_remove_events_set_dest) X(snd_seq_remove_events_sizeof) \
+  X(snd_seq_set_client_name) X(snd_seq_set_queue_tempo) X(snd_seq_control_queue) X(snd_seq_subscribe_port) X(snd_strerror)
+#define X(f) extern __typeof__(f) *pau_##f;
+PAU_ALSA_FUNCTIONS(X)
+#undef X
+#ifndef PAU_ALSA_NO_RENAME
+#define snd_midi_event_encode_byte pau_snd_midi_event_encode_byte
+#define snd_midi_event_free pau_snd_midi_event_free
+#define snd_midi_event_new pau_snd_midi_event_new
+#define snd_seq_alloc_queue pau_snd_seq_alloc_queue
+#define snd_seq_client_id pau_snd_seq_client_id
+#define snd_seq_client_info_get_client pau_snd_seq_client_info_get_client
+#define snd_seq_client_info_set_client pau_snd_seq_client_info_set_client
+#define snd_seq_client_info_sizeof pau_snd_seq_client_info_sizeof
+#define snd_seq_close pau_snd_seq_close
+#define snd_seq_connect_to pau_snd_seq_connect_to
+#define snd_seq_create_port pau_snd_seq_create_port
+#define snd_seq_delete_port pau_snd_seq_delete_port
+#define snd_seq_disconnect_to pau_snd_seq_disconnect_to
+#define snd_seq_drain_output pau_snd_seq_drain_output
+#define snd_seq_event_input pau_snd_seq_event_input
+#define snd_seq_event_input_pending pau_snd_seq_event_input_pending
+#define snd_seq_event_output pau_snd_seq_event_output
+#define snd_seq_free_queue pau_snd_seq_free_queue
+#define snd_seq_get_port_info pau_snd_seq_get_port_info
+#define snd_seq_get_queue_status pau_snd_seq_get_queue_status
+#define snd_seq_open pau_snd_seq_open
+#define snd_seq_port_info_get_capability pau_snd_seq_port_info_get_capability
+#define snd_seq_port_info_get_client pau_snd_seq_port_info_get_client
+#define snd_seq_port_info_get_name pau_snd_seq_port_info_get_name
+#define snd_seq_port_info_get_port pau_snd_seq_port_info_get_port
+#define snd_seq_port_info_set_capability pau_snd_seq_port_info_set_capability
+#define snd_seq_port_info_set_client pau_snd_seq_port_info_set_client
+#define snd_seq_port_info_set_name pau_snd_seq_port_info_set_name
+#define snd_seq_port_info_set_port pau_snd_seq_port_info_set_port
+#define snd_seq_port_info_set_port_specified pau_snd_seq_port_info_set_port_specified
+#define snd_seq_port_info_set_timestamp_queue pau_snd_seq_port_info_set_timestamp_queue
+#define snd_seq_port_info_set_timestamp_real pau_snd_seq_port_info_set_timestamp_real
+#define snd_seq_port_info_set_timestamping pau_snd_seq_port_info_set_timestamping
+#define snd_seq_port_info_set_type pau_snd_seq_port_info_set_type
+#define snd_seq_port_info_sizeof pau_snd_seq_port_info_sizeof
+#define snd_seq_port_subscribe_set_dest pau_snd_seq_port_subscribe_set_dest
+#define snd_seq_port_subscribe_set_sender pau_snd_seq_port_subscribe_set_sender
+#define snd_seq_port_subscribe_set_time_real pau_snd_seq_port_subscribe_set_time_real
+#define snd_seq_port_subscribe_set_time_update pau_snd_seq_port_subscribe_set_time_update
+#define snd_seq_port_subscribe_sizeof pau_snd_seq_port_subscribe_sizeof
+#define snd_seq_query_next_client pau_snd_seq_query_next_client
+#define snd_seq_query_next_port pau_snd_seq_query_next_port
+#define snd_seq_queue_status_get_tick_time pau_snd_seq_queue_status_get_tick_time
+#define snd_seq_queue_status_sizeof pau_snd_seq_queue_status_sizeof
+#define snd_seq_queue_tempo_set_ppq pau_snd_seq_queue_tempo_set_ppq
+#define snd_seq_queue_tempo_set_tempo pau_snd_seq_queue_tempo_set_tempo
+#define snd_seq_queue_tempo_sizeof pau_snd_seq_queue_tempo_sizeof
+#define snd_seq_remove_events pau_snd_seq_remove_events
+#define snd_seq_remove_events_set_condition pau_snd_seq_remove_events_set_condition
+#define snd_seq_remove_events_set_dest pau_snd_seq_remove_events_set_dest
+#define snd_seq_remove_events_sizeof pau_snd_seq_remove_events_sizeof
+#define snd_seq_set_client_name pau_snd_seq_set_client_name
+#define snd_seq_set_queue_tempo pau_snd_seq_set_queue_tempo
+#define snd_seq_control_queue pau_snd_seq_control_queue
+#define snd_seq_subscribe_port pau_snd_seq_subscribe_port
+#define snd_strerror pau_snd_strerror
+#endif
+#endif
