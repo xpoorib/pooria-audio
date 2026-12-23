@@ -21,10 +21,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: |
-          make -j4 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
-          make check docs-check
+          bash scripts/ci.sh make -j4
+          bash scripts/ci.sh make check docs-check
       - name: Test
-        run: make test
+        run: bash scripts/ci.sh make test
       - name: Benchmark
         run: make bench | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Package
@@ -41,11 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: AddressSanitizer and UBSan
-        run: make -j4 asan
+        run: bash scripts/ci.sh make -j4 asan
       - name: ThreadSanitizer
         run: |
           sudo sysctl vm.mmap_rnd_bits=28
-          make -j4 tsan
+          bash scripts/ci.sh make -j4 tsan
 
   windows:
     runs-on: windows-latest
@@ -61,11 +61,11 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          make -j4 PYTHON=python 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
-          make check native-test PYTHON=python
+          bash scripts/ci.sh make -j4 PYTHON=python
+          bash scripts/ci.sh make check native-test PYTHON=python
       - name: Test
-        shell: pwsh
-        run: python tests/run.py
+        shell: bash
+        run: bash scripts/ci.sh python tests/run.py
       - name: Package
         shell: pwsh
         run: python scripts/package.py
@@ -96,10 +96,10 @@ jobs:
         with: { python-version: "3.12" }
       - name: Build
         run: |
-          make -j4 CC=clang 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
-          make check CC=clang
+          bash scripts/ci.sh make -j4 CC=clang
+          bash scripts/ci.sh make check CC=clang
       - name: Test
-        run: make test CC=clang
+        run: bash scripts/ci.sh make test CC=clang
       - name: Package
         run: |
           python3 scripts/package.py

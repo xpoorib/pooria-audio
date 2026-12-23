@@ -37,7 +37,7 @@ static void render(float *out, int frames) { inside = 1; pau_render(out, frames)
 
 static int checks, failures;
 #define CHECK(x) do { checks++; if (!(x)) { failures++; printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #x); } } while (0)
-#define NEAR(a, b, e) do { double p_ = (a), q_ = (b); checks++; if (!(fabs(p_ - q_) <= (e))) { failures++; printf("%s:%d: %s is %g, expected %g\n", __FILE__, __LINE__, #a, p_, q_); } } while (0)
+#define CLOSE(a, b, e) do { double p_ = (a), q_ = (b); checks++; if (!(fabs(p_ - q_) <= (e))) { failures++; printf("%s:%d: %s is %g, expected %g\n", __FILE__, __LINE__, #a, p_, q_); } } while (0)
 
 enum { RATE = 48000 };
 static float out[RATE * 2 * 4];
@@ -71,12 +71,12 @@ static void test_mix(void) {
   PauVoice *va = play(a, pau.master, 0), *vb = play(b, pau.master, 1000);
   A_SET(vb->volume, 0.5f);
   render(out, 6000);
-  NEAR(out[2 * 500], 0.25, 1e-4);
-  NEAR(out[2 * 980], 0.25, 1e-4);          /* b starts exactly at 1000 */
-  NEAR(out[2 * 1050], 0.5, 1e-4);
-  NEAR(out[2 * 1050 + 1], 0.5, 1e-4);
-  NEAR(out[2 * 4500], 0.25, 1e-4);
-  NEAR(out[2 * 5500], 0, 1e-6);
+  CLOSE(out[2 * 500], 0.25, 1e-4);
+  CLOSE(out[2 * 980], 0.25, 1e-4);          /* b starts exactly at 1000 */
+  CLOSE(out[2 * 1050], 0.5, 1e-4);
+  CLOSE(out[2 * 1050 + 1], 0.5, 1e-4);
+  CLOSE(out[2 * 4500], 0.25, 1e-4);
+  CLOSE(out[2 * 5500], 0, 1e-6);
   CHECK(A_LOAD(va->o.dead) && A_LOAD(vb->o.dead));
   CHECK(a->users == 1);
   pau_voice_release(va);
@@ -91,11 +91,11 @@ static void test_mix(void) {
   render(out, 4000);
   double worst = 0;
   for (int i = 100; i < 3900; i++) worst = fmax(worst, fabs(out[2 * (i + 7)] - t->data[i]));
-  NEAR(worst, 0, 2e-3);
+  CLOSE(worst, 0, 2e-3);
   pau_voice_stop(v, 0);
   render(out, 2000);
   CHECK(A_LOAD(v->o.dead));
-  NEAR(out[2 * 1999], 0, 1e-9);
+  CLOSE(out[2 * 1999], 0, 1e-9);
   pau_voice_release(v);
 
   /* pan, mute, solo, sends */
@@ -104,25 +104,25 @@ static void test_mix(void) {
   PauVoice *vx = play(lng, x, 0), *vy = play(lng, y, 0);
   A_SET(x->pan, 1);
   render(out, 4000);
-  NEAR(out[2 * 3999], 0.25, 1e-3);         /* only y on the left */
-  NEAR(out[2 * 3999 + 1], 0.5, 1e-3);
+  CLOSE(out[2 * 3999], 0.25, 1e-3);         /* only y on the left */
+  CLOSE(out[2 * 3999 + 1], 0.5, 1e-3);
   x->solo = true;
   pau_bus_gates();
   render(out, 4000);
-  NEAR(out[2 * 3999], 0, 1e-4);
-  NEAR(out[2 * 3999 + 1], 0.25, 1e-3);
+  CLOSE(out[2 * 3999], 0, 1e-4);
+  CLOSE(out[2 * 3999 + 1], 0.25, 1e-3);
   x->solo = false;
   x->mute = true;
   pau_bus_gates();
   render(out, 4000);
-  NEAR(out[2 * 3999 + 1], 0.25, 1e-3);
+  CLOSE(out[2 * 3999 + 1], 0.25, 1e-3);
   CHECK(pau_bus_send(x, y, 1) == -1);
   CHECK(pau_bus_send(y, x, 1) == 0);
   x->mute = false;
   pau_bus_gates();
   A_SET(x->pan, 0);
   render(out, 6000);
-  NEAR(out[2 * 5999], 0.75, 1e-3);
+  CLOSE(out[2 * 5999], 0.75, 1e-3);
   /* the output limiter keeps loud mixes below full scale */
   A_SET(x->volume, 8);
   render(out, 6000);
@@ -163,9 +163,9 @@ static void test_scheduling(void) {
 
   /* every waiting note is accounted for, and too many are refused */
   s = pau_synth_new(pau.master);
-  int64_t far = A_GET(pau.now) + 1000000;
+  int64_t later = A_GET(pau.now) + 1000000;
   int n = 0;
-  while (pau_note(s, 60, 1, far + n, 0.01)) n++;
+  while (pau_note(s, 60, 1, later + n, 0.01)) n++;
   CHECK(n >= PAU_EVENTS / 2 - 2 && n <= PAU_EVENTS / 2);
   pau_synth_remove(s);
   CHECK(!pau_busy() || A_GET(pau.master->rms) > 0);
@@ -291,8 +291,8 @@ static void test_recording(void) {
   PauRecState s;
   pau_rec_state(&s);
   CHECK(s.recording && !s.lost);
-  NEAR(s.seconds, 1, 1e-9);
-  NEAR(s.level, 0.5, 1e-3);
+  CLOSE(s.seconds, 1, 1e-9);
+  CLOSE(s.level, 0.5, 1e-3);
   pau_rec_pause(true);
   inside = 1;
   on_capture(&mic.dev, NULL, in, 480);
@@ -301,7 +301,7 @@ static void test_recording(void) {
   CHECK(!pau_rec_stop(err, sizeof err));
   PauClip *c = pau_clip_load("build/rec_test.wav", err, sizeof err);
   CHECK(c && c->frames == 48000 && c->ch == 1 && c->rate == RATE);
-  if (c) { NEAR(rms(c->data, 48000, 1), 0.5 / sqrt(2), 1e-3); NEAR(pau_pitch(c->data, 4096, RATE, 50, 2000), 440, 1); }
+  if (c) { CLOSE(rms(c->data, 48000, 1), 0.5 / sqrt(2), 1e-3); CLOSE(pau_pitch(c->data, 4096, RATE, 50, 2000), 440, 1); }
   pau_clip_free(c);
   pau_mic_close();
 }
@@ -316,7 +316,7 @@ static void test_files(void) {
     CHECK(d && d->frames == c->frames);
     double worst = 0;
     for (int64_t k = 0; d && k < d->frames; k++) worst = fmax(worst, fabs(d->data[k] - c->data[k]));
-    NEAR(worst, 0, F[i].error);
+    CLOSE(worst, 0, F[i].error);
     pau_clip_free(d);
   }
   CHECK(!pau_clip_save(c, "build/x.mp3", "pcm16", err, sizeof err) && strstr(err, ".wav"));
@@ -331,7 +331,7 @@ static void test_files(void) {
   PauClip *half = pau_clip_resample(c, 24000, 1), *back = pau_clip_resample(half, RATE, 1);
   double worst = 0;
   for (int i = 200; i < 23000; i++) worst = fmax(worst, fabs(back->data[i] - c->data[i]));
-  NEAR(worst, 0, 5e-3);
+  CLOSE(worst, 0, 5e-3);
   pau_clip_free(c); pau_clip_free(half); pau_clip_free(back);
 }
 
@@ -348,18 +348,18 @@ static double through(const char *kind, const char *param, float value, double h
 }
 static void test_effects(void) {
   pau_dsp_init();
-  NEAR(through("eq", "low", 12, 50), 12, 0.6);
-  NEAR(through("eq", "low", 12, 5000), 0, 0.3);
-  NEAR(through("eq", "high", -12, 15000), -12, 0.6);
-  NEAR(through("band", "gain", 9, 1000), 9, 0.1);
-  NEAR(through("graphic", "hz1k", 6, 1000), 6, 0.2);
+  CLOSE(through("eq", "low", 12, 50), 12, 0.6);
+  CLOSE(through("eq", "low", 12, 5000), 0, 0.3);
+  CLOSE(through("eq", "high", -12, 15000), -12, 0.6);
+  CLOSE(through("band", "gain", 9, 1000), 9, 0.1);
+  CLOSE(through("graphic", "hz1k", 6, 1000), 6, 0.2);
   CHECK(through("lowpass", "hz", 500, 5000) < -35);
-  NEAR(through("lowpass", "hz", 5000, 100), 0, 0.1);
+  CLOSE(through("lowpass", "hz", 5000, 100), 0, 0.1);
   CHECK(through("highpass", "hz", 2000, 100) < -45);
   CHECK(through("notch", "hz", 1000, 1000) < -40);
-  NEAR(through("bandpass", "hz", 1000, 1000), 0, 0.1);
+  CLOSE(through("bandpass", "hz", 1000, 1000), 0, 0.1);
   /* -12 dB in, threshold -24, ratio 4: 12 dB over becomes 3 dB over */
-  NEAR(through("compressor", "threshold", -24, 1000), -9, 0.8);
+  CLOSE(through("compressor", "threshold", -24, 1000), -9, 0.8);
   CHECK(through("limiter", "ceiling", -20, 1000) < -7.5);
   for (int i = 0; PAU_FX[i].name; i++) CHECK(through(PAU_FX[i].name, NULL, 0, 440) > -30);
 }
