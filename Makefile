@@ -56,6 +56,10 @@ $(B)/por_stdlib_gen.o: $(B)/stdlib_gen.c
 	$(CC) $(CFLAGS) -w -std=c11 -I$(POR)/src -c $< -o $@
 $(B)/por_natives.o: FLAGS := -Dnative_find=por_core_native_find
 $(B)/por_cli.o: FLAGS := -Dmain=por_cli_main
+ifneq (,$(EXE))
+$(B)/por_http.o $(B)/por_publish.o: FLAGS := -include runtime/pau_spawn.h
+$(B)/por_http.o $(B)/por_publish.o: runtime/pau_spawn.h
+endif
 $(B)/por_%.o: $(STAMP)
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -w -std=c11 -I$(POR)/src $(FLAGS) -c $(POR)/src/$*.c -o $@
