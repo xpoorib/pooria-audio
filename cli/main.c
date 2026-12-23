@@ -132,6 +132,11 @@ static int real_main(int argc, char **argv) {
   if (!strcmp(cmd, "version")) { printf("pooria-audio %s (pooria %s)\n", PAU_VERSION, POR_VERSION); return 0; }
   if (!strcmp(cmd, "play")) return n == 2 ? play(rest[1]) : fail("play needs one file");
   if (!strcmp(cmd, "devices")) return devices();
+#ifdef _WIN32
+  /* the compiler looks for modules next to the program, after the last '/' */
+  for (int k = 1; k < (strcmp(cmd, "run") ? n : n > 1 ? 2 : 1); k++)
+    for (char *p = rest[k]; *p; p++) if (*p == '\\') *p = '/';
+#endif
   int code;
   if (!strcmp(cmd, "run") && n >= 2) {
     pau_set_args(n - 2, rest + 2);
