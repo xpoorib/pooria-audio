@@ -278,6 +278,7 @@ static Sound *sound(VM *vm, int64_t h) {
 void pau_shutdown(void) {
   if (g.in_shutdown) return;
   g.in_shutdown = true;
+  atomic_store(&pau_closing, 1);
   pau_keys_close();
   if (g.offline) {
     char err[512] = "";

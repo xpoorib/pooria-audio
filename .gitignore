@@ -10,3 +10,5 @@ __pycache__/
 .venv/
 .DS_Store
 *.swp
+/por-pui-audio*
+/pooria-game-audio*

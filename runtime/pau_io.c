@@ -308,6 +308,9 @@ bool pau_backend_select(const char *name) {
 
 static bool context(char *err, size_t n) {
   if (ctx_ready) return true;
+  /* for programs without a --backend option, such as games */
+  const char *wanted = backend_set ? NULL : getenv("POORIA_AUDIO_BACKEND");
+  if (wanted && *wanted && !pau_backend_select(wanted)) { snprintf(err, n, "POORIA_AUDIO_BACKEND: the audio system '%.40s' does not exist here", wanted); return false; }
   ma_backend list[MA_BACKEND_COUNT];
   ma_uint32 count = 0;
   /* never fall back to the silent null backend without being asked to */
@@ -601,6 +604,20 @@ bool pau_rec_stop(char *err, size_t n) {
   pthread_mutex_unlock(&io_lock);
   if (!ok) snprintf(err, n, "could not write all of '%s' (disk full?)", mic.path);
   return ok;
+}
+/* The program does not react and is about to be ended from another thread:
+ * complete the file. The lock is kept, so that nothing else touches it. */
+void pau_rec_rescue(void) {
+  pthread_mutex_lock(&io_lock);
+  PauRecState s;
+  pau_rec_state(&s);
+  if (mic.writer) {
+    A_STORE(mic.recording, 0);
+    rec_drain();
+    pau_writer_close(mic.writer);
+    pau_indicator(&s, IND_STOP);
+  }
+  if (mic.open) pau_indicator(&s, IND_CLOSE);
 }
 void pau_rec_state(PauRecState *s) {
   *s = (PauRecState){.open = mic.open, .recording = A_LOAD(mic.recording), .paused = A_GET(mic.paused), .failed = A_GET(mic.failed),

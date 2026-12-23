@@ -4,6 +4,8 @@ rendered files are measured here, and real-time parts use the "null" device,
 which has a sound card's timing. Usage: tests/run.py [program] [-k name]
 """
 import array
+import http.server
+import json
 import math
 import os
 import pathlib
@@ -11,6 +13,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import wave
@@ -222,6 +225,18 @@ class Microphone(Case):
         rate, sides = read(self.tmp / "cut.wav")
         self.assertGreater(len(sides[0]) / rate, 0.3)
 
+    @unittest.skipIf(WINDOWS, "needs POSIX signals")
+    def test_interrupt_ends_a_program_that_never_waits(self):
+        import signal
+        p = self.program('use Recorder.\nRecorder.open().\nRecorder.start("busy.wav").\nlet n as Int be 0.\nwhile true do\n  set n to 1 - n.\nend\n', "busy.por")
+        with subprocess.Popen([BIN, *self.options, "--allow", "microphone", "run", str(p)], cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as r:
+            time.sleep(1)
+            r.send_signal(signal.SIGINT)
+            r.communicate(timeout=20)
+            self.assertEqual(r.returncode, 130)
+        rate, sides = read(self.tmp / "busy.wav")
+        self.assertGreater(len(sides[0]) / rate, 0.3)
+
 
 class Examples(Case):
     def render(self, name, *args, keys="", loud=0.01):
@@ -275,6 +290,59 @@ class Examples(Case):
         self.assertIn("saved note-clean.wav", out)
         self.assertGreater(level(read(self.tmp / "note-clean.wav")[1][0]), 2 * level(read(self.tmp / "note.wav")[1][0]))
         self.assertTrue((self.tmp / "note.svg").read_text().startswith("<svg"))
+
+
+class Model(http.server.BaseHTTPRequestHandler):
+    """Stands in for a language model with an OpenAI-compatible interface."""
+
+    seen = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Model.seen.append(body["messages"])
+        wish = body["messages"][-1]["content"]
+        text = "too quiet" if "Measurements" in wish else "Sure! Here is a tune" if "chatty" in wish else "A4 C5 - E5+A5 . A4\n"
+        reply = json.dumps({"choices": [{"message": {"role": "assistant", "content": text}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+
+
+class Assistant(Case):
+    def test_sound_ai(self):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        p = self.program(f"""use AI.
+use Beat.
+use Clip.
+use SoundAI.
+use Studio.
+use Synth.
+let model be AI.custom("local", "test", "http://127.0.0.1:{server.server_port}/v1", "", 5000, 0).
+print(SoundAI.ask(model, Clip.gain(Clip.tone("sine", 440.0, 1.0), 0.02), "Is it loud enough?")).
+let tune be SoundAI.melody(model, "something calm").
+print(tune).
+Beat.melody(Synth.new("pluck"), Beat.start(120.0), 0.0, 0.5, tune).
+Studio.wait(1.0).
+attempt
+  SoundAI.melody(model, "be chatty").
+rescue e as Error
+  print(e.message).
+end
+""")
+        out, _ = self.run_audio("--render", "tune.wav", "run", p)
+        self.assertIn("too quiet\nA4 C5 - E5+A5 . A4\nthe model did not write a melody: 'Sure!' is not a note", out)
+        self.assertGreater(level(read(self.tmp / "tune.wav")[1][0]), 0.01)
+        facts = json.loads(Model.seen[0][-1]["content"].split("Measurements: ")[1])
+        self.assertEqual(facts["notes_over_time"][3], "A4")
+        self.assertAlmostEqual(facts["peak_db"], -40, delta=0.5)
+        self.assertEqual(max(facts["band_loudness_percent"], key=facts["band_loudness_percent"].get), "380-800 Hz")
 
 
 class HostileFiles(Case):

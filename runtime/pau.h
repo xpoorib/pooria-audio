@@ -367,6 +367,7 @@ bool pau_rec_start(const char *path, double limit, char *err, size_t n);
 void pau_rec_pause(bool paused);
 bool pau_rec_stop(char *err, size_t n);
 void pau_rec_state(PauRecState *s);
+void pau_rec_rescue(void);                          /* any thread, right before _exit */
 PauTap *pau_mic_tap(void);
 bool pau_mic_from_file(const char *path, char *err, size_t n); /* operator: a file instead of a microphone */
 bool pau_mic_monitor(PauRing *ring);                /* NULL detaches */
@@ -393,7 +394,7 @@ bool pau_mic_allowed(char *err, size_t n);          /* asks at most once per run
 bool pau_mic_grant(const char *list, bool allow);   /* operator only; false: unknown name */
 void pau_no_prompt(void);
 extern int (*pau_ask_hook)(const char *question);   /* 1 yes, 0 no, -1 cannot ask */
-extern atomic_int pau_interrupted;
+extern atomic_int pau_interrupted, pau_closing;     /* Ctrl+C was pressed; pau_shutdown has begun */
 void pau_catch_interrupt(void);
 int pau_key(double seconds, char *buf, size_t n);   /* bytes read; 0 = none, -1 = no keyboard */
 bool pau_keys_open(void);

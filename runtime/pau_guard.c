@@ -136,10 +136,21 @@ static void show(const PauRecState *s, int what) {
 }
 
 /* ---- Ctrl+C: finish the recording and restore the terminal first --------------------------- */
-atomic_int pau_interrupted;
+atomic_int pau_interrupted, pau_closing;
 static void on_signal(int sig) {
   atomic_store(&pau_interrupted, 1);
   signal(sig, SIG_DFL); /* the second one ends the program at once */
+}
+/* Waiting natives notice the flag and end the program. One that never waits,
+ * such as a game drawing frames, is ended from here after a second. */
+static void *watch(void *arg) {
+  (void)arg;
+  while (!atomic_load(&pau_interrupted)) pau_nap(0.1);
+  for (int i = 0; i < 10 && !atomic_load(&pau_closing); i++) pau_nap(0.1);
+  if (atomic_load(&pau_closing)) pau_nap(10);
+  pau_rec_rescue();
+  pau_keys_close();
+  _exit(130);
 }
 void pau_catch_interrupt(void) {
   static bool done;
@@ -147,6 +158,8 @@ void pau_catch_interrupt(void) {
   done = true;
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);
+  pthread_t t;
+  if (pthread_create(&t, NULL, watch, NULL) == 0) pthread_detach(t);
 }
 
 /* ---- keyboard --------------------------------------------------------------------------------- */
