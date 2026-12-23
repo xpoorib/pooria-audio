@@ -80,7 +80,7 @@ function peak(track as Track) as Num
   return track_get(track.id, 4).
 end
 
-# The average level (RMS) of about the last third of a second.
+# The average level (RMS) of about the last eighth of a second.
 function level(track as Track) as Num
   return track_get(track.id, 5).
 end

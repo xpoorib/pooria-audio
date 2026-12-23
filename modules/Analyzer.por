@@ -66,6 +66,8 @@ end
 # The Fourier transform of up to about a million samples, filled up to a power
 # of two. Value `i` of the result is the amplitude at
 # `i * rate / (2 * (len(result) - 1))` Hz; a sine of amplitude 1.0 reads 1.0.
+# The samples are faded at both ends first (a Hann window), so a tone also
+# shows in the values right next to its own.
 function fft(samples as List[Num]) as List[Num]
   return analyze_fft(samples).
 end

@@ -110,8 +110,8 @@ fmt-check: $(BIN)
 SAN = $(MAKE) B=build/$(1) BIN=build/$(1)/pooria-audio$(EXE) CFLAGS="-O1 -g -fsanitize=$(2) -fno-omit-frame-pointer"
 asan:
 	$(call SAN,asan,address$(comma)undefined) build/asan/pooria-audio$(EXE) build/asan/rt_test$(EXE)
-	ASAN_OPTIONS=detect_leaks=0 build/asan/rt_test$(EXE)
-	ASAN_OPTIONS=detect_leaks=0 $(PYTHON) tests/run.py build/asan/pooria-audio$(EXE)
+	UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_leaks=0 build/asan/rt_test$(EXE)
+	UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_leaks=0 $(PYTHON) tests/run.py build/asan/pooria-audio$(EXE)
 tsan:
 	$(call SAN,tsan,thread) build/tsan/rt_test$(EXE)
 	TSAN_OPTIONS=halt_on_error=1 build/tsan/rt_test$(EXE)

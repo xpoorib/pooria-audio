@@ -69,5 +69,5 @@ while true do
   end
 end
 Keys.status("").
-Synth.all_off(synth).
-Studio.wait(0.4).
+# let the last notes end
+Studio.wait(0.7).

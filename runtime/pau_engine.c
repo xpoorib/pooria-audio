@@ -385,7 +385,7 @@ static void run_bus(PauBus *b, int n) {
   b->gr = er;
   if (pl > A_GET(b->peak_l)) A_SET(b->peak_l, pl);
   if (pr > A_GET(b->peak_r)) A_SET(b->peak_r, pr);
-  b->power += (sum / (2 * n) - b->power) * (1 - expf(-n / (0.3f * pau.rate)));
+  b->power += (sum / (2 * n) - b->power) * (1 - expf(-n / (0.12f * pau.rate)));
   A_SET(b->rms, sqrtf(b->power));
   PauTap *tap = A_LOAD(b->tap);
   if (tap) pau_tap_write(tap, x, n, 2);
