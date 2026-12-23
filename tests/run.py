@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end tests of the pooria-audio program, without sound hardware:
 rendered files are measured here, and real-time parts use the "null" device,
-which has a sound card's timing. Usage: tests/run.py [program] [-k name]
+which has a sound card's timing. Usage: tests/run.py [program] [group or -k name]
 """
 import array
 import http.server
@@ -9,6 +9,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -21,7 +22,7 @@ import wave
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WINDOWS = os.name == "nt"
 BIN = str((ROOT / ("pooria-audio.exe" if WINDOWS else "pooria-audio")).resolve())
-if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
+if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
     BIN = os.path.abspath(sys.argv.pop(1))
 EXAMPLES = ROOT / "examples"
 
@@ -236,6 +237,20 @@ class Microphone(Case):
             self.assertEqual(r.returncode, 130)
         rate, sides = read(self.tmp / "busy.wav")
         self.assertGreater(len(sides[0]) / rate, 0.3)
+
+
+class Documentation(Case):
+    def test_programs_in_the_docs_compile(self):
+        count = 0
+        for f in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
+            for language, block in re.findall(r"^```(\w*)\n(.*?)^```$", f.read_text(encoding="utf-8"), re.S | re.M):
+                if language:
+                    continue
+                if "use Recorder" not in block and "Recorder." in block:
+                    block = "use Recorder.\n" + block
+                self.run_audio("check", self.program(block, f"doc{count}.por"))
+                count += 1
+        self.assertGreater(count, 5)
 
 
 class Examples(Case):

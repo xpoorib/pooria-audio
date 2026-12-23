@@ -39,10 +39,10 @@ RTO   := $(ENGO) $(B)/pau_natives.o $(B)/kiss_fft.o $(B)/kiss_fftr.o
 OBJ   := $(CORE:%=$(B)/por_%.o) $(RTO) $(B)/pau_link.o $(B)/main.o
 STAMP := $(TP)/.stamp
 
-.PHONY: all runtime test native-test check docs fmt fmt-check bench asan tsan clean install help
+.PHONY: all runtime test native-test check docs docs-check bench asan tsan clean install help
 all: $(BIN)
 help:
-	@echo "all test native-test check docs fmt fmt-check bench asan tsan install clean runtime"
+	@echo "all test native-test check docs docs-check bench asan tsan install clean runtime"
 
 $(STAMP): scripts/fetch-deps.py
 	$(PYTHON) scripts/fetch-deps.py
@@ -99,13 +99,10 @@ bench: $(B)/bench$(EXE)
 
 check: $(BIN)
 	@for f in modules/*.por examples/*.por; do ./$(BIN) check $$f >/dev/null || exit 1; done; echo "all modules and examples compile"
-docs:
+docs: $(BIN)
 	$(PYTHON) scripts/gen-api.py
-fmt: $(BIN)
-	./$(BIN) fmt modules examples tests
-fmt-check: $(BIN)
+docs-check: $(BIN)
 	$(PYTHON) scripts/gen-api.py --check
-	./$(BIN) fmt --check modules examples tests
 
 SAN = $(MAKE) B=build/$(1) BIN=build/$(1)/pooria-audio$(EXE) CFLAGS="-O1 -g -fsanitize=$(2) -fno-omit-frame-pointer"
 asan:

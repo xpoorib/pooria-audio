@@ -102,7 +102,10 @@ int main(void) {
     need(pau_voice_start(v));
     double base = empty;
     PauFx *fx = pau_fx_new(d, RATE);
-    need(fx && pau_fx_add(pau.master, fx));
+    need(fx != NULL);
+    for (int k = 0; d->params[k].name; k++) /* an equalizer that changes nothing would do nothing */
+      if (d->params[k].def == 0 && d->params[k].lo < 0) A_SET(fx->p[k], 3);
+    need(pau_fx_add(pau.master, fx));
     snprintf(name, sizeof name, "effect: %s", d->name);
     measure(name, 1);
     empty = base;

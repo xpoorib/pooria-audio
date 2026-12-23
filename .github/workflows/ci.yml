@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref_type != 'tag' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          make -j4 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
+          make check docs-check
+      - name: Test
+        run: make test
+      - name: Benchmark
+        run: make bench | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Package
+        run: |
+          python3 scripts/package.py
+          mkdir "$RUNNER_TEMP/pkg" && tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/pkg"
+          cd "$RUNNER_TEMP"/pkg/pooria-audio-* && ./pooria-audio run examples/song.por && test -s song.wav
+      - uses: actions/upload-artifact@v7
+        with: { name: linux, path: dist/* }
+
+  sanitizers:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: AddressSanitizer and UBSan
+        run: make -j4 asan
+      - name: ThreadSanitizer
+        run: |
+          sudo sysctl vm.mmap_rnd_bits=28
+          make -j4 tsan
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-python git
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          make -j4 PYTHON=python 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
+          make check native-test PYTHON=python
+      - name: Test
+        shell: pwsh
+        run: python tests/run.py
+      - name: Package
+        shell: pwsh
+        run: python scripts/package.py
+      - name: The packaged program runs without MSYS2
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist/*.zip) -DestinationPath $env:RUNNER_TEMP/pkg
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          Set-Location (Get-Item $env:RUNNER_TEMP/pkg/pooria-audio-*)
+          ./pooria-audio.exe run examples/song.por
+          if ($LASTEXITCODE) { "::error::song.por exited with $LASTEXITCODE"; exit 1 }
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: dist/* }
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: macos-15 }
+          - { arch: x86_64, os: macos-15-intel }
+    name: macos (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: Build
+        run: |
+          make -j4 CC=clang 2>&1 | tee build.log; test "${PIPESTATUS[0]}" = 0 || { grep -E "error|undefined" build.log | head -8 | sed "s/^/::error::/"; exit 1; }
+          make check CC=clang
+      - name: Test
+        run: make test CC=clang
+      - name: Package
+        run: |
+          python3 scripts/package.py
+          mkdir "$RUNNER_TEMP/pkg" && tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/pkg"
+          cd "$RUNNER_TEMP"/pkg/pooria-audio-* && ./pooria-audio run examples/song.por && test -s song.wav
+      - uses: actions/upload-artifact@v7
+        with: { name: "macos-${{ matrix.arch }}", path: dist/* }
+
+  game:
+    name: with POORIA Game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ninja-build xvfb xorg-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev
+      - name: Build
+        run: |
+          make -j4 runtime
+          python3 integrations/build.py game
+      - name: The rhythm game runs
+        env: { POORIA_GAME_FRAMES: "120", POORIA_AUDIO_BACKEND: "null" }
+        run: xvfb-run -a -s "-screen 0 1280x720x24" ./pooria-game-audio run integrations/game/rhythm.por | tee out.txt && grep -q "points:" out.txt
+
+  ui:
+    name: with POORIA UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v5
+        with:
+          path: build/ui-src/.deps
+          key: ui-${{ hashFiles('scripts/fetch-deps.py') }}
+      - name: Build
+        run: |
+          python3 -m venv .venv && .venv/bin/pip install -q cmake ninja meson
+          export PATH="$PWD/.venv/bin:$PATH"
+          make -j4 runtime
+          python3 integrations/build.py ui
+      - name: The widgets work
+        env: { SDL_VIDEODRIVER: dummy, POORIA_AUDIO_BACKEND: "null", POORIA_AUDIO_ALLOW: microphone }
+        run: |
+          ./por-pui-audio run integrations/ui/view_test.por
+          ./por-pui-audio check integrations/ui/app.por
+
+  mobile:
+    name: with POORIA Mobile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: The voice note app runs in the simulator
+        run: |
+          python3 scripts/fetch-deps.py language mobile
+          make -C third_party/pooria-language -j4 por
+          export POR_BIN="$PWD/third_party/pooria-language/por" PYTHONPATH="$PWD/third_party/pooria-mobile/src"
+          python3 -m pooria_mobile new "$RUNNER_TEMP/notes" --template blank --force
+          cp integrations/mobile/main.por "$RUNNER_TEMP/notes/src/main.por"
+          printf 'tap record\n' > "$RUNNER_TEMP/taps"
+          python3 -m pooria_mobile run --project "$RUNNER_TEMP/notes" --script "$RUNNER_TEMP/taps" --no-fetch | tee out.txt
+          grep -q "Recorded 10 seconds." out.txt
