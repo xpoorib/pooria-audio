@@ -31,7 +31,8 @@ The first build downloads pinned sources into `third_party/`. Nothing there is c
 
 The language is linked unmodified. The build renames two of its functions (`native_find`, `main`) so that
 this program can add its own, and embeds `modules/` next to the standard library. `POORIA_HOME=<folder>`
-uses a local language checkout; to move to a newer version, change the commit in `scripts/fetch-deps.py`.
+uses a local language checkout; to move to a newer version, change the commit in `scripts/fetch-deps.py`. On Windows, `runtime/pau_spawn.h` is included in front of
+two of its files, because `_spawnvp` does not quote the arguments it passes to `curl`.
 
 ## Rules
 
